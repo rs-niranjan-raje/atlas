@@ -1,5 +1,7 @@
 """Turn free text (a meeting note or an email) into a validated ExtractResult."""
 
+import logging
+import time
 from collections.abc import Awaitable, Callable
 
 from dotenv import load_dotenv
@@ -8,6 +10,10 @@ from google.genai import types
 from pydantic import ValidationError
 
 from atlas.schemas.extract import ExtractResult
+from atlas.schemas.stats import CallStats
+from atlas.tools.call_stats import build_call_stats
+
+logger = logging.getLogger(__name__)
 
 MODEL = "gemini-3.5-flash-lite"
 
@@ -37,11 +43,20 @@ def build_retry_prompt(text: str, bad_reply: str, error: ValidationError) -> str
     )
 
 
-async def call_gemini(text: str, client: genai.Client | None = None) -> str:
-    """Send the text to Gemini and return its raw JSON reply."""
+async def call_gemini(
+    text: str,
+    client: genai.Client | None = None,
+    on_stats: Callable[[CallStats], None] | None = None,
+) -> str:
+    """Send the text to Gemini and return its raw JSON reply.
+
+    Tokens and time for this call are logged (numbers only, never the text).
+    If `on_stats` is given, it is also called with the CallStats.
+    """
     if client is None:
         load_dotenv()
         client = genai.Client()  # reads GEMINI_API_KEY from the environment
+    start = time.perf_counter()
     response = await client.aio.models.generate_content(
         model=MODEL,
         contents=text,
@@ -52,6 +67,17 @@ async def call_gemini(text: str, client: genai.Client | None = None) -> str:
             temperature=0,  # we want the same answer every time
         ),
     )
+    stats = build_call_stats("extract", response, time.perf_counter() - start)
+    logger.info(
+        "model call: type=%s tokens_in=%d tokens_out=%d thinking=%d seconds=%.2f",
+        stats.call_type,
+        stats.tokens_in,
+        stats.tokens_out,
+        stats.thinking_tokens,
+        stats.seconds,
+    )
+    if on_stats is not None:
+        on_stats(stats)
     return response.text
 
 
