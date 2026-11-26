@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from atlas.schemas.extract import ExtractResult
 from atlas.schemas.stats import CallStats
 from atlas.tools.call_stats import build_call_stats
+from atlas.tools.retry import with_backoff
 
 logger = logging.getLogger(__name__)
 
@@ -56,17 +57,23 @@ async def call_gemini(
     if client is None:
         load_dotenv()
         client = genai.Client()  # reads GEMINI_API_KEY from the environment
-    start = time.perf_counter()
-    response = await client.aio.models.generate_content(
-        model=MODEL,
-        contents=text,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
-            response_schema=ExtractResult,
-            temperature=0,  # we want the same answer every time
-        ),
-    )
+    start = 0.0
+
+    async def one_attempt():
+        nonlocal start
+        start = time.perf_counter()  # reset on every attempt, so backoff waits are not counted
+        return await client.aio.models.generate_content(
+            model=MODEL,
+            contents=text,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                response_mime_type="application/json",
+                response_schema=ExtractResult,
+                temperature=0,  # we want the same answer every time
+            ),
+        )
+
+    response = await with_backoff(one_attempt)
     stats = build_call_stats("extract", response, time.perf_counter() - start)
     logger.info(
         "model call: type=%s tokens_in=%d tokens_out=%d thinking=%d seconds=%.2f",
