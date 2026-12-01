@@ -15,6 +15,8 @@ from atlas.schemas.weather import WeatherArgs
 
 MODEL = "gemini-3.5-flash-lite"
 
+SYSTEM_INSTRUCTION = "give a answers in funny format."
+
 # What the model sees: a "menu" entry describing the function and its arguments.
 WEATHER_TOOL = types.Tool(
     function_declarations=[
@@ -92,7 +94,9 @@ async def call_gemini_with_tools(contents: list[Any], client: genai.Client | Non
     return await client.aio.models.generate_content(
         model=MODEL,
         contents=contents,
-        config=types.GenerateContentConfig(tools=[WEATHER_TOOL], temperature=0),
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_INSTRUCTION, tools=[WEATHER_TOOL], temperature=0
+        ),
     )
 
 
