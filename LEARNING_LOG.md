@@ -70,7 +70,8 @@ helped or got things wrong.
   (error: `generate_content_free_tier_requests`, limit 20). The comparison made about 40 flash calls,
   so most calls failed with 429 and counted as misses. The script now records why each call missed.
   A clean flash run needs a fresh daily quota (20 calls = one flash setup per day) or a billed key.
-- **Choice:** `gemini-3.5-flash-lite` with MINIMAL thinking. Extraction is a simple copy-the-facts task, so thinking is wasted cost. It meets the 9/10 check and is the cheapest and fastest. Revisit the pinned model version when a newer one appears.
+  The error named `gemini-3.6-flash` while we asked for `gemini-3.5-flash`. The API lists them as separate models, so the cause is unknown.
+- **Choice:** `gemini-3.5-flash-lite` with MINIMAL thinking. Extraction is a simple copy-the-facts task, so thinking is wasted cost. It meets the 9/10 check and is the cheapest and fastest. Open: the API also lists `gemini-3.7-flash` and `gemini-3.8-flash`, so revisit the pinned model version.
 - **Cost per call type** (flash-lite, MINIMAL; per 1M tokens $0.30 in, $2.50 out):
   - Extract: measured, about 105 in and 115 out, so about $0.0003 per call (about $0.32 per 1,000 notes).
   - Weather question: estimate, not measured. Two model calls (ask, then answer with the tool result), about 500 in and 90 out in total, so about $0.0004.
