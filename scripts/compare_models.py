@@ -74,13 +74,15 @@ async def run_setup(model: str, level: types.ThinkingLevel | None) -> str:
     secs = sum(s.seconds for s in stats) / n
     p_in, p_out = PRICES[model]
     cost = (t_in * p_in + t_out * p_out) / 1_000_000
+    versions = sorted({s.model_version or "?" for s in stats})
     name = f"{model} / {level.value if level else 'default'}"
     row = (
         f"{name:38} {first_try:>2}/10  {t_in:7.0f} {t_reply:6.0f} {t_think:6.0f} "
         f"{secs:7.2f}s  ${cost:.6f}"
     )
+    answered = f"\n    answered by -> {', '.join(versions)}"
     misses = "".join(f"\n    miss -> {f}" for f in failures)
-    return row + misses
+    return row + answered + misses
 
 
 async def main() -> None:

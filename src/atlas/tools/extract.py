@@ -83,8 +83,9 @@ async def call_gemini(
     response = await with_backoff(one_attempt)
     stats = build_call_stats("extract", response, time.perf_counter() - start)
     logger.info(
-        "model call: type=%s tokens_in=%d tokens_out=%d thinking=%d seconds=%.2f",
+        "model call: type=%s model=%s tokens_in=%d tokens_out=%d thinking=%d seconds=%.2f",
         stats.call_type,
+        stats.model_version,
         stats.tokens_in,
         stats.tokens_out,
         stats.thinking_tokens,

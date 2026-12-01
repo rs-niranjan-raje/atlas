@@ -29,6 +29,15 @@ def test_counts_are_read_from_usage_metadata():
     assert stats.seconds == 1.5
 
 
+def test_model_version_is_read_from_the_response():
+    response = SimpleNamespace(text="x", usage_metadata=None, model_version="gemini-3.6-flash")
+    assert build_call_stats("extract", response, 0.1).model_version == "gemini-3.6-flash"
+
+
+def test_missing_model_version_is_none():
+    assert build_call_stats("extract", fake_response(None), 0.1).model_version is None
+
+
 def test_none_counts_become_zero():
     usage = SimpleNamespace(
         prompt_token_count=100, candidates_token_count=None, thoughts_token_count=None

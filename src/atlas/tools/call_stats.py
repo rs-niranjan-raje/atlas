@@ -18,4 +18,5 @@ def build_call_stats(call_type: str, response: Any, seconds: float) -> CallStats
         tokens_out=getattr(usage, "candidates_token_count", None) or 0,
         thinking_tokens=getattr(usage, "thoughts_token_count", None) or 0,
         seconds=seconds,
+        model_version=getattr(response, "model_version", None),
     )

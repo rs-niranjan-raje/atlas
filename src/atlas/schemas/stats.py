@@ -13,3 +13,4 @@ class CallStats(BaseModel):
     tokens_out: int = Field(ge=0, strict=True)  # tokens the model wrote
     thinking_tokens: int = Field(ge=0, default=0)  # tokens used for thinking (0 if none)
     seconds: float = Field(ge=0, strict=True)  # how long the call took
+    model_version: str | None = None  # which model really answered (None if not reported)
