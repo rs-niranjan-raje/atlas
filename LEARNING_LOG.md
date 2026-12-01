@@ -50,7 +50,8 @@ helped or got things wrong.
   - 6 of 10 batch calls got a Gemini 503. Backoff fixed it (10/10 after).
   - The average latency (5.61s) included backoff waits. I now reset the timer on every attempt (1.21s).
   - The batch failed with a certificate error on the company network. `truststore.inject_into_ssl()` makes Python trust the Windows certificate store.
-  - Gemini flash hit many 429s during the comparison, so its numbers are not reliable.
+  - Flash hit its free-tier limit of 20 requests per day during the comparison, so its numbers are not reliable.
+  - Backoff of 1s, 2s, 4s cannot fix a per-day quota (the error said to retry in about 25 minutes). It only helps with short busy spells.
 - **Learned:**
   - Thinking tokens are hidden but billed as output tokens, and they slow the call. HIGH made replies about 9x longer in tokens for no gain on extraction.
   - ADK does not check tool args at all. The SDK's automatic function calling checks types only. Neither enforces business rules, so validate inside the tool.
@@ -65,7 +66,10 @@ helped or got things wrong.
   | flash / MINIMAL | 6/10 | 106 | 92 | 2.10 | $0.000985 | $0.0099 |
   | flash / HIGH | 1/10 | 125 | 915 | 6.77 | $0.008422 | $0.0842 |
 
-  Flash's low scores are not trusted: many 429s, and I did not capture the raw replies.
+  Flash rows are NOT a quality result. The free-tier key allows only 20 flash requests per day
+  (error: `generate_content_free_tier_requests`, limit 20). The comparison made about 40 flash calls,
+  so most calls failed with 429 and counted as misses. The script now records why each call missed.
+  A clean flash run needs a fresh daily quota (20 calls = one flash setup per day) or a billed key.
 - **Choice:** `gemini-3.5-flash-lite` with MINIMAL thinking. Extraction is a simple copy-the-facts task, so thinking is wasted cost. It meets the 9/10 check and is the cheapest and fastest. Revisit the pinned model version when a newer one appears.
 - **Cost per call type** (flash-lite, MINIMAL; per 1M tokens $0.30 in, $2.50 out):
   - Extract: measured, about 105 in and 115 out, so about $0.0003 per call (about $0.32 per 1,000 notes).

@@ -7,12 +7,15 @@ Prices are per 1M tokens (USD). Check the current Gemini pricing page and edit P
 
 import asyncio
 import logging
+import sys
 from functools import partial
 from pathlib import Path
 
 from google.genai import types
+from pydantic import ValidationError
 from try_batch import INPUTS  # same folder, so this works when run as a script
 
+from atlas.schemas.extract import ExtractResult
 from atlas.schemas.stats import CallStats
 from atlas.tools.extract import call_gemini, extract
 
@@ -34,8 +37,23 @@ OUT = Path(__file__).parent / "compare_out"
 
 async def run_setup(model: str, level: types.ThinkingLevel | None) -> str:
     stats: list[CallStats] = []
-    generate = partial(call_gemini, on_stats=stats.append, model=model, thinking_level=level)
-    first_try, lines, failures = 0, [], []
+    inner = partial(call_gemini, on_stats=stats.append, model=model, thinking_level=level)
+    failures: list[str] = []
+
+    async def generate(text: str) -> str:
+        # Wrap the call so we can see WHY a reply was a miss (error, or invalid JSON).
+        try:
+            raw = await inner(text)
+        except Exception as e:  # noqa: BLE001
+            failures.append(f"{type(e).__name__} {getattr(e, 'code', '')}")
+            raise
+        try:
+            ExtractResult.model_validate_json(raw)
+        except ValidationError as e:
+            failures.append(f"invalid reply ({e.error_count()} errors): {raw[:120]!r}")
+        return raw
+
+    first_try, lines = 0, []
     for label, text in INPUTS:
         before = len(stats)
         try:
@@ -62,7 +80,10 @@ async def run_setup(model: str, level: types.ThinkingLevel | None) -> str:
 
 async def main() -> None:
     print(f"{'setup':38} valid   tok_in  tok_out(+think)  secs  cost/call")
+    only = sys.argv[1] if len(sys.argv) > 1 else None  # e.g. gemini-3.5-flash
     for model, level in SETUPS:
+        if only and model != only:
+            continue
         print(await run_setup(model, level))
 
 
