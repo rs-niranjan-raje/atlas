@@ -4,6 +4,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 
+import truststore
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -48,6 +49,8 @@ async def call_gemini(
     text: str,
     client: genai.Client | None = None,
     on_stats: Callable[[CallStats], None] | None = None,
+    model: str = MODEL,
+    thinking_level: types.ThinkingLevel | None = None,
 ) -> str:
     """Send the text to Gemini and return its raw JSON reply.
 
@@ -56,6 +59,7 @@ async def call_gemini(
     """
     if client is None:
         load_dotenv()
+        truststore.inject_into_ssl()  # trust the Windows certificate store (company proxy)
         client = genai.Client()  # reads GEMINI_API_KEY from the environment
     start = 0.0
 
@@ -63,13 +67,16 @@ async def call_gemini(
         nonlocal start
         start = time.perf_counter()  # reset on every attempt, so backoff waits are not counted
         return await client.aio.models.generate_content(
-            model=MODEL,
+            model=model,
             contents=text,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_INSTRUCTION,
                 response_mime_type="application/json",
                 response_schema=ExtractResult,
                 temperature=0,  # we want the same answer every time
+                thinking_config=(
+                    types.ThinkingConfig(thinking_level=thinking_level) if thinking_level else None
+                ),
             ),
         )
 

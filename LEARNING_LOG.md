@@ -37,3 +37,38 @@ helped or got things wrong.
   - Mock the HTTP layer with `httpx.MockTransport`, and skip real sleeps by patching `asyncio.sleep`.
   - Coverage shows which lines no test runs. It does not show that the tests are good.
 - **AI assistant:** see `AI_MISTAKES.md`.
+
+## Module 2: LLM fundamentals, cost and model choice
+
+- **Built:**
+  - `extract()`: free text to a validated `ExtractResult`, with one retry that feeds the validation error back to the model.
+  - `get_weather` tool (Open-Meteo) with validated args, called through our own manual tool loop.
+  - `CallStats` and logging: tokens in, tokens out, thinking tokens and seconds per call (numbers only, never the text).
+  - `with_backoff`: retries 429 and 503 after 1s, 2s, 4s. Other errors fail at once.
+  - `scripts/try_batch.py` (10 made-up notes) and `scripts/compare_models.py`. 67 tests.
+- **Broke:**
+  - 6 of 10 batch calls got a Gemini 503. Backoff fixed it (10/10 after).
+  - The average latency (5.61s) included backoff waits. I now reset the timer on every attempt (1.21s).
+  - The batch failed with a certificate error on the company network. `truststore.inject_into_ssl()` makes Python trust the Windows certificate store.
+  - Gemini flash hit many 429s during the comparison, so its numbers are not reliable.
+- **Learned:**
+  - Thinking tokens are hidden but billed as output tokens, and they slow the call. HIGH made replies about 9x longer in tokens for no gain on extraction.
+  - ADK does not check tool args at all. The SDK's automatic function calling checks types only. Neither enforces business rules, so validate inside the tool.
+  - "Valid" (matches the schema) is not "correct" (right values). Check the values by eye.
+  - Two retries: validation retry in `extract()`, network backoff in `with_backoff`.
+- **Model comparison** (same 10 notes, prices per 1M tokens: flash-lite $0.30 in / $2.50 out, flash $1.50 in / $9.00 out):
+
+  | Setup | First-try valid | Avg tokens in | Avg tokens out (+thinking) | Avg seconds | Cost per call | Cost for 10 notes |
+  |---|---|---|---|---|---|---|
+  | flash-lite / MINIMAL | 10/10 | 105 | 115 | 1.30 | $0.000318 | $0.0032 |
+  | flash-lite / HIGH | 9/10 | 108 | 941 | 3.03 | $0.002385 | $0.0239 |
+  | flash / MINIMAL | 6/10 | 106 | 92 | 2.10 | $0.000985 | $0.0099 |
+  | flash / HIGH | 1/10 | 125 | 915 | 6.77 | $0.008422 | $0.0842 |
+
+  Flash's low scores are not trusted: many 429s, and I did not capture the raw replies.
+- **Choice:** `gemini-3.5-flash-lite` with MINIMAL thinking. Extraction is a simple copy-the-facts task, so thinking is wasted cost. It meets the 9/10 check and is the cheapest and fastest. Revisit the pinned model version when a newer one appears.
+- **Cost per call type** (flash-lite, MINIMAL; per 1M tokens $0.30 in, $2.50 out):
+  - Extract: measured, about 105 in and 115 out, so about $0.0003 per call (about $0.32 per 1,000 notes).
+  - Weather question: estimate, not measured. Two model calls (ask, then answer with the tool result), about 500 in and 90 out in total, so about $0.0004.
+  - Prices are from the pricing page as of 2026-12-01 and change often.
+- **AI assistant:** I wrongly guessed that the SDK's automatic function calling behaves like ADK. Testing showed it checks types and ADK does not. Claims should be tested before they are written down.

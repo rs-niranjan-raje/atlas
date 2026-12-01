@@ -1,15 +1,16 @@
 # Atlas: Progress
 
 Course: Agentic AI Developer Program (Modules 0-11, Gemini + Google ADK).
-Last updated: 2026-11-20.
+Last updated: 2026-12-01.
 
 ## Status at a glance
 
 | Module | Topic | Status |
 |---|---|---|
-| 0 | Setup | Done except the tag |
-| 1 | Python essentials | Done except the tag |
-| 2-11 | LLM basics, first agent, RAG, multi-agent, MCP/A2A, human-in-the-loop, guardrails, responsible AI, deployment, capstone | Not started |
+| 0 | Setup | Done (`module-0-done`) |
+| 1 | Python essentials | Done (`module-1-done`) |
+| 2 | LLM fundamentals, cost and model choice | Done (`module-2-done`) |
+| 3-11 | First agent, RAG, multi-agent, MCP/A2A, human-in-the-loop, guardrails, responsible AI, deployment, capstone | Not started |
 
 ## Module 0: Setup
 
@@ -55,11 +56,24 @@ Latest checks: 21 tests passed, `ruff check` clean.
 
 Next: commit and tag `module-1-done` (only when asked).
 
-## Uncommitted changes
+## Module 2: LLM fundamentals
 
-`pyproject.toml`, `uv.lock`, `scripts/`, `src/atlas/schemas/` (document, result, search), `src/atlas/tools/fetch.py`,
-`tests/` (document, result, search, fetch), `AI_MISTAKES.md`, `LEARNING_LOG.md` and this file.
-Commit only when asked.
+Lab tasks:
+1. [x] Typed extraction: `ExtractResult` schema, `extract()` with one validation retry
+2. [x] Function calling with `get_weather` (Open-Meteo), validated args
+3. [x] Log tokens and latency per call (`CallStats`, numbers only)
+4. [x] 10-input batch (`scripts/try_batch.py`) plus exponential backoff for 429/503
+5. [x] Model and thinking-level comparison (`scripts/compare_models.py`)
+
+Exit check:
+- [x] At least 9 of 10 first-try valid: 10/10 (flash-lite, MINIMAL thinking)
+- [x] Mocked bad reply triggers the retry path
+- [x] Comparison table and choice written in `LEARNING_LOG.md`
+- [x] Tests for the retry and backoff paths: 67 tests pass
+
+Choice: `gemini-3.5-flash-lite` with MINIMAL thinking. Flash was only partly measured (429s).
+
+Open: `src/atlas/tools/weather.py` has an uncommitted personal experiment (funny-format instruction).
 
 ## Concepts learned so far
 
@@ -70,6 +84,8 @@ Commit only when asked.
 - Tool calling: the model only asks for a tool call. Our code validates and runs it.
   The built-in `google_search` is different: Google runs the search inside the Gemini call.
 - An agent = model + instructions + tools. Guardrails come in Modules 4, 5 and 8.
+- Thinking tokens are hidden, billed as output tokens, and slow the call. Use MINIMAL for simple extraction.
+- Retry only 429/503 with growing waits. Validate tool args inside the tool: ADK and the SDK do not enforce business rules.
 - async: `await` runs in order, `gather` overlaps waits, `asyncio.sleep` parks one task while `time.sleep` blocks the thread.
 - Test one rule at a time. Valid edge values are asserted as accepted, not wrapped in `pytest.raises`.
 
