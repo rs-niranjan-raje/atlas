@@ -68,18 +68,23 @@ async def run_setup(model: str, level: types.ThinkingLevel | None) -> str:
     )
     n = max(len(stats), 1)
     t_in = sum(s.tokens_in for s in stats) / n
-    t_out = sum(s.tokens_out + s.thinking_tokens for s in stats) / n
+    t_reply = sum(s.tokens_out for s in stats) / n
+    t_think = sum(s.thinking_tokens for s in stats) / n
+    t_out = t_reply + t_think  # thinking is billed like output
     secs = sum(s.seconds for s in stats) / n
     p_in, p_out = PRICES[model]
     cost = (t_in * p_in + t_out * p_out) / 1_000_000
     name = f"{model} / {level.value if level else 'default'}"
-    row = f"{name:38} {first_try:>2}/10  {t_in:7.0f} {t_out:8.0f} {secs:7.2f}s  ${cost:.6f}"
+    row = (
+        f"{name:38} {first_try:>2}/10  {t_in:7.0f} {t_reply:6.0f} {t_think:6.0f} "
+        f"{secs:7.2f}s  ${cost:.6f}"
+    )
     misses = "".join(f"\n    miss -> {f}" for f in failures)
     return row + misses
 
 
 async def main() -> None:
-    print(f"{'setup':38} valid   tok_in  tok_out(+think)  secs  cost/call")
+    print(f"{'setup':38} valid   tok_in  reply  think    secs  cost/call")
     only = sys.argv[1] if len(sys.argv) > 1 else None  # e.g. gemini-3.5-flash
     for model, level in SETUPS:
         if only and model != only:
